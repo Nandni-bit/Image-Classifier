@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Image Classifier</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet"></script>
+
+<style>
+body {
+    font-family: 'Poppins', sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+}
+
+.container {
+    width: 320px;
+    padding: 20px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(10px);
+    text-align: center;
+    color: white;
+}
+
+.upload {
+    border: 2px dashed white;
+    padding: 20px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+img {
+    width: 100%;
+    margin-top: 10px;
+    border-radius: 10px;
+}
+
+.result {
+    margin-top: 10px;
+    font-size: 14px;
+}
+
+.loader {
+    display: none;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2> Image Classifier</h2>
+
+    <label class="upload">
+        Upload Image
+        <input type="file" id="file" hidden>
+    </label>
+
+    <img id="preview">
+
+    <div class="loader" id="loader">Analyzing...</div>
+
+    <div class="result" id="result">Loading model...</div>
+</div>
+
+<script>
+let model;
+const fileInput = document.getElementById("file");
+const preview = document.getElementById("preview");
+const result = document.getElementById("result");
+const loader = document.getElementById("loader");
+
+// Load model
+async function init() {
+    model = await mobilenet.load();
+    result.innerText = "Model Ready ✅";
+}
+init();
+
+// Resize image (IMPORTANT FIX)
+function resizeImage(img) {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const MAX_SIZE = 300; // reduces lag
+
+    let width = img.width;
+    let height = img.height;
+
+    if (width > height) {
+        if (width > MAX_SIZE) {
+            height *= MAX_SIZE / width;
+            width = MAX_SIZE;
+        }
+    } else {
+        if (height > MAX_SIZE) {
+            width *= MAX_SIZE / height;
+            height = MAX_SIZE;
+        }
+    }
+
+    canvas.width = width;
+    canvas.height = height;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    return canvas;
+}
+
+// Handle file
+fileInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    preview.src = URL.createObjectURL(file);
+
+    preview.onload = async () => {
+        loader.style.display = "block";
+        result.innerText = "";
+
+        // resize before prediction
+        const smallImg = resizeImage(preview);
+
+        const predictions = await model.classify(smallImg);
+
+        loader.style.display = "none";
+
+        result.innerHTML = `
+            <b>${predictions[0].className}</b><br>
+            ${(predictions[0].probability * 100).toFixed(2)}%
+        `;
+    };
+});
+</script>
+
+</body>
+</html>
